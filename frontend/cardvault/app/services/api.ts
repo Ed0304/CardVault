@@ -48,7 +48,16 @@ export interface ApiErrorMessages {
  */
 export function describeApiError(err: unknown, messages: ApiErrorMessages): string {
   const status = getApiStatus(err)
-  if (status === undefined || status >= 500) {
+  if (status === undefined) {
+    return "CardVault couldn't reach the server. Please try again in a moment."
+  }
+  if (status >= 500) {
+    // Deliberate API errors (e.g. 503 AI_UNAVAILABLE, 502 AI_CATALOG_FAILED) carry a message
+    // written for users; show it. Crashes (INTERNAL_ERROR) and proxy failures without our
+    // envelope keep the generic message.
+    const code = getApiErrorCode(err)
+    const message = (err as { data?: Partial<ApiResponse<null>> } | null)?.data?.message
+    if (code && code !== 'INTERNAL_ERROR' && message) return message
     return "CardVault couldn't reach the server. Please try again in a moment."
   }
   if (status === 401) return 'Your session has ended. Please log in again.'
